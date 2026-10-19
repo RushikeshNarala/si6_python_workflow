@@ -1,0 +1,166 @@
+# CRM MCP server
+
+MCP tools are declared as **one markdown file per tool** (no Python needed). A
+`tools_registry.yaml` lists the tools; each tool's detail lives in its own file.
+
+```
+crm-mcp/
+  definitions/
+    service.md              PostgREST connection + server-wide guidance
+    tools_registry.yaml     the tool list (name, module, file, enabled)
+    tools/<module>/*.md     one detailed definition per tool (e.g. leads/get_leads.md)
+    entities/               what each table means (leads.md)
+    functions/              DB (rpc) function docs
+    relationships/          how entities link
+  examples/                 sample questions
+  scripts/                  new_tool.py (scaffold), try_tool.py (call a tool), check_token.py
+  src/                      crm_server.py, crm_client.py, question_hints.py, mcp_framework/
+  tests/
+  .env.example  .gitignore  requirements.txt  README.md
+```
+
+Invalid files stop startup with a message naming the file and the problem. A tool
+file that is not in the registry is also an error.
+
+## Setup and run
+
+```powershell
+cd crm-mcp
+copy .env.example .env          # then put a valid POSTGREST_TOKEN in .env
+python scripts\check_token.py   # shows when the token expires
+python src\crm_client.py        # chat (Ollama llama3.2:3b -> MCP tools)
+python scripts\try_tool.py get_leads "group_by=[source]" limit=5   # call a tool directly
+python -m unittest discover -s tests -t .
+```
+
+## Add a tool
+
+```powershell
+python scripts\new_tool.py leads --list                 # tables/functions exposed by the API
+python scripts\new_tool.py leads campaign --write       # writes tools/leads/get_campaign.md AND registers it
+# edit the draft (description, keywords), then restart the server/client
+```
+
+Or by hand: create `definitions/tools/<module>/<tool>.md` and add it to `tools_registry.yaml`.
+Set `enabled: false` in the registry to switch a tool off without deleting it.
+Tool metadata (`module`, `keywords`, `operation`, `risk`, `entities`, `priority`) is described in
+`definitions/tools/README.md`.
+
+`crm_client.py` discovers tools and columns automatically, so a new tool (or a new
+database column) works in chat after a restart. Small-model argument clean-up lives
+in `src/question_hints.py` and is driven by the tool schema.
+
+## Dynamic tools: no editing when columns change (recommended)
+
+```markdown
+---
+name: get_campaign
+description: When to use this tool.
+kind: query
+table: campaign
+columns: auto             # every column, read live from the API at startup (sensitive ones removed)
+exclude_columns: []       # optional: hide specific columns
+dynamic_filters: true     # adds `filters`: [{column, op, value}] on ANY column
+group_by: auto            # breakdown counts on any column
+default_columns: [id, campaign_name]
+---
+```
+
+- `columns: auto` / `group_by: auto`: new database columns appear after a server restart; nothing to edit.
+- `filters` ops: `eq neq gt gte lt lte contains starts_with ends_with like ilike in is_null not_null`.
+  Values are type-checked against the column type (numbers, dates, booleans). Text ops on non-text columns fall back to `eq`.
+- Curated `params` still work next to it for friendly shortcuts (`source` over two columns, month ranges...).
+- `python scripts\new_tool.py leads <table> --write` produces exactly this.
+
+## Tool file – `kind: query` (PostgREST table read)
+
+```markdown
+---
+name: get_leads                 # tool name: [a-z][a-z0-9_]*
+title: Get CRM leads            # optional
+description: When the model should use this tool (one or two sentences).
+kind: query
+table: leads
+columns: [id, name, email, entity_id, created_time]   # whitelist; only these can be selected/filtered/sorted
+default_columns: [id, name, email]                    # optional; default = all of columns
+order_by: id.desc                                     # optional default sort
+group_by: [lead_city, source]                         # optional; enables breakdown counts (see below)
+fixed_filters:                                        # optional, always applied; "<op>.<value>"
+  is_test_data: eq.false
+limit: {default: 25, max: 200}
+params:
+  entity_id:
+    type: integer[]             # string|integer|number|boolean|date|datetime, add [] for lists
+    required: true
+    description: Entity ids.
+  search_name:
+    type: string
+    column: name                # target column (default: param name)
+    op: ilike                   # default: eq (in for arrays)
+    match: contains             # like/ilike only: contains|starts_with|ends_with|exact
+    description: Partial name match.
+  created_from:
+    type: date
+    column: created_time
+    op: gte
+    description: Created on or after.
+  source:
+    type: string
+    any_of: [source, subsource]   # match if ANY of these columns matches (PostgREST or=(...))
+    op: ilike
+    description: Where the lead came from.
+---
+Markdown body = extra guidance appended to the tool description
+(status values, business rules, examples).
+```
+
+Operators: `eq neq gt gte lt lte like ilike in is`. `in` needs an array type;
+`is` needs `boolean`. Several params may target the same column (ranges).
+
+**Breakdowns (`group_by`).** PostgREST aggregates are not enabled on this API,
+so declaring `group_by: [columns...]` adds a `group_by` parameter (1-2 columns)
+that pages through the filtered rows (1000 per request, `group_max_rows`
+default 20000) and counts per value in the framework. Values are grouped
+ignoring case/whitespace; blanks become `(blank)`. `limit` then caps the number
+of groups. Result: `{group_by, rows_counted, group_count, truncated, groups: [{<col>: value, count}]}`.
+
+Every query tool automatically gets `columns`, `order_by`, `descending`,
+`limit`, `offset` and `include_total` (adds `total`, the full match count, for
+"how many" questions). Results look like
+`{success, table, postgrest_query, count, has_more, rows, total?}`; errors like
+`{success: false, error}`.
+
+## Tool file – `kind: rpc` (PostgREST function, POST `/rpc/<function>`)
+
+```markdown
+---
+name: get_interested_leads
+description: ...
+kind: rpc
+function: get_interested_leads
+mutates: false        # REQUIRED. true = function writes data (tool is flagged destructive)
+params:
+  in_campus_ids: {type: "integer[]", required: true, description: Campus ids.}
+  in_program: {type: "string[]", description: Programs.}
+---
+```
+
+Params are sent as the JSON body under their own names. Results:
+`{success, function, count, truncated, rows}` (list) or `{success, function, result}`.
+
+## Built-in safety
+
+- Columns named like `password`, `token`, `secret`, `api_key`… are rejected at
+  load time and stripped from every response.
+- Only whitelisted `columns` can be selected, filtered or sorted; values are
+  type-checked and URL-encoded (list items quoted), `*`/`%` removed from
+  `like` input.
+- `limit.max` caps every request; RPC results are truncated to it.
+- RPC tools must declare `mutates` explicitly; it sets the MCP
+  `readOnlyHint`/`destructiveHint` annotations.
+
+## Extending
+
+New tool *kinds* (e.g. insert/update) are added in `mcp_framework/spec.py`
+(spec fields + validation) and `mcp_framework/builder.py` (runner). Logs go to
+`crm_mcp_server.log`.

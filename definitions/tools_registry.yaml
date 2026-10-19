@@ -1,0 +1,9 @@
+# Tools registry: the list of tools this server exposes.
+# The detailed definition of each tool lives in its own md file (name, params, filters, guidance).
+# To add a tool: create definitions/tools/<module>/<tool>.md, then add a line here
+# (or run scripts/new_tool.py, which does both).
+tools:
+  - name: get_leads
+    module: leads
+    file: tools/leads/get_leads.md
+    enabled: true
