@@ -15,7 +15,6 @@ modules:
       builder: custom
       commands: []
       ignore:
-        - .env
         - .git/
         - .venv/
         - venv/
@@ -30,8 +29,8 @@ modules:
         - __pycache__/
     parameters:
       buildpack: python_buildpack
-      memory: 256M
-      disk-quota: 1024M
+      memory: 128M
+      disk-quota: 512M
       instances: 1
       # CF injects PORT; the server reads MCP_HTTP_PORT.
       command: MCP_HTTP_PORT=$PORT python src/crm_server.py
