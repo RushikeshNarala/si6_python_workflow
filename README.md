@@ -33,6 +33,61 @@ python scripts\try_tool.py get_leads "group_by=[source]" limit=5   # call a tool
 python -m unittest discover -s tests -t .
 ```
 
+## Connect an MCP host
+
+This project is the **MCP server**. VS Code, Cursor, and Gemini CLI act as the
+MCP host/client: they start the server, discover its tools, and let the model
+call those tools in chat. `src/crm_client.py` is a separate Ollama-based
+terminal chat client; editor integrations do not need it.
+
+Before connecting, install the requirements and create `.env` from
+`.env.example` with a valid API URL and token. The MCP configs do not contain
+credentials; `src/crm_server.py` loads them from `.env`.
+
+- **VS Code:** Open this `crm-mcp` folder as the workspace. VS Code reads the
+  workspace-root `.mcp.json`. Start the `crm` server from the MCP Servers view
+  or Command Palette, then use its tools in Copilot Chat.
+- **Cursor:** Open this folder as the project. Cursor reads `.cursor/mcp.json`;
+  restart/reload Cursor if the server is not listed.
+- **Gemini CLI:** Open a terminal in this folder and run `gemini`. The project
+  config is `.gemini/settings.json`; use `/mcp` to inspect its connection.
+
+All three configs launch `python src/crm_server.py`, so `python` must resolve
+to an interpreter with `requirements.txt` installed. If you use a virtual
+environment, set `command` to that environment's Python executable. These are
+local stdio servers, not public network endpoints. Google AI Studio in a
+browser cannot launch this local server directly; use a local MCP-capable host
+such as Gemini CLI instead.
+
+### Bearer authentication for HTTP clients
+
+The default `stdio` transport remains unchanged and is intended for a trusted
+local MCP host. For HTTP clients, the server can run Streamable HTTP with a
+separate bearer token:
+
+1. Generate a secret, for example with
+   `python -c "import secrets; print(secrets.token_urlsafe(32))"`.
+2. Add the following settings to `.env`, using the generated secret as
+   `MCP_AUTH_TOKEN`:
+
+   ```dotenv
+   MCP_TRANSPORT=streamable-http
+   MCP_HTTP_HOST=127.0.0.1
+   MCP_HTTP_PORT=8000
+   MCP_AUTH_TOKEN=your-generated-secret
+   ```
+
+3. Start `python src\crm_server.py`. The MCP endpoint is
+   `http://127.0.0.1:8000/mcp`. HTTP requests must include
+   `Authorization: Bearer <MCP_AUTH_TOKEN>`.
+
+Keep `MCP_AUTH_TOKEN` separate from `POSTGREST_TOKEN` and do not commit either
+secret. The default bind address is localhost; use a trusted HTTPS tunnel to
+connect remotely rather than exposing this HTTP listener to the internet.
+This is static bearer-token authentication, not OAuth. ChatGPT connectors that
+require OAuth need an OAuth authorization server and cannot use this token as
+an OAuth credential.
+
 ## Add a tool
 
 ```powershell

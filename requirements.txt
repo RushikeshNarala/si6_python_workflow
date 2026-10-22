@@ -1,4 +1,5 @@
 mcp
+uvicorn
 requests
 python-dotenv
 pyyaml

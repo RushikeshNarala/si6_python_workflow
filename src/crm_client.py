@@ -10,6 +10,7 @@ lives in question_hints.py.
 import asyncio
 import json
 import logging
+import os
 import re
 import sys
 from datetime import date
@@ -232,7 +233,12 @@ async def handle_question(session, tools, ollama_tools, question):
 
 
 async def main():
-    params = StdioServerParameters(command=sys.executable, args=[SERVER_SCRIPT], cwd=str(BASE_DIR))
+    params = StdioServerParameters(
+        command=sys.executable,
+        args=[SERVER_SCRIPT],
+        cwd=str(BASE_DIR),
+        env={**os.environ, "MCP_TRANSPORT": "stdio"},
+    )
     async with stdio_client(params) as (read, write):
         async with ClientSession(read, write) as session:
             await session.initialize()
