@@ -1,0 +1,46 @@
+---
+_schema-version: '3.2'
+ID: crm-mcp
+version: 1.0.0
+description: "CRM MCP Server - Python Model Context Protocol server for SAP BTP"
+
+parameters:
+  enable-parallel-deployments: true
+
+modules:
+  - name: crm-mcp-server
+    type: application
+    path: .
+    build-parameters:
+      builder: custom
+      commands: []
+      ignore:
+        - .env
+        - .git/
+        - .venv/
+        - venv/
+        - .vscode/
+        - .cursor/
+        - tests/
+        - logs/
+        - gen/
+        - mta_archives/
+        - mta.tar
+        - "*.mtar"
+        - __pycache__/
+    parameters:
+      buildpack: python_buildpack
+      memory: 256M
+      disk-quota: 1024M
+      instances: 1
+      # CF injects PORT; the server reads MCP_HTTP_PORT.
+      command: MCP_HTTP_PORT=$PORT python src/crm_server.py
+      # /mcp requires a bearer token, so only a process check is possible.
+      health-check-type: process
+      routes:
+        - route: ${default-url}
+    properties:
+      PYTHONUNBUFFERED: "1"
+      MCP_TRANSPORT: streamable-http
+      MCP_HTTP_HOST: 0.0.0.0
+      CRM_POSTGREST_BASE_URL: https://api-dev.si6tech.com/portal_dev_crm
