@@ -1,0 +1,22 @@
+---
+applications:
+  - name: crm-mcp-server
+    runtime: python
+    buildpacks:
+      - python_buildpack
+    memory: 512M
+    disk_quota: 1024M
+    instances: 1
+    timeout: 180
+    env:
+      PYTHONUNBUFFERED: true
+      MCP_TRANSPORT: streamable-http
+      LOG_LEVEL: INFO
+      # Add these environment variables in CF deployment:
+      # POSTGREST_TOKEN: <your-postgrest-token>
+      # POSTGREST_URL: <your-postgrest-url>
+    command: python src/crm_server.py
+    health-check-type: http
+    health-check-http-endpoint: /health
+    routes:
+      - route: crm-mcp-${random-word}.cfapps.us10.hana.ondemand.com
