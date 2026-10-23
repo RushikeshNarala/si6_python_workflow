@@ -9,3 +9,10 @@ timeout: 30
 The CRM service exposes admissions leads, campaigns, agents and related data.
 Tools are read-only unless their description says otherwise.
 Prefer the narrowest filters and a small `limit`; page with `offset`.
+
+For a lead profile and its history, use `get_leads` or `get_dashboard_leads`
+with `get_lead_activities` for the same lead ID. For team assignment counts,
+group `get_agent_assignments` by `agent_id` and resolve names with `get_agents`.
+Use `get_agent_performance` for one agent's summary and
+`get_agent_performance_details` for KPI details, including pending follow-ups
+and today's follow-ups.

@@ -7,3 +7,27 @@ tools:
     module: leads
     file: tools/leads/get_leads.md
     enabled: true
+  - name: get_lead_activities
+    module: leads
+    file: tools/leads/get_lead_activities.md
+    enabled: true
+  - name: get_dashboard_leads
+    module: leads
+    file: tools/leads/get_dashboard_leads.md
+    enabled: true
+  - name: get_agent_assignments
+    module: agents
+    file: tools/agents/get_agent_assignments.md
+    enabled: true
+  - name: get_agents
+    module: agents
+    file: tools/agents/get_agents.md
+    enabled: true
+  - name: get_agent_performance
+    module: agents
+    file: tools/agents/get_agent_performance.md
+    enabled: true
+  - name: get_agent_performance_details
+    module: agents
+    file: tools/agents/get_agent_performance_details.md
+    enabled: true

@@ -105,6 +105,13 @@ Tool metadata (`module`, `keywords`, `operation`, `risk`, `entities`, `priority`
 database column) works in chat after a restart. Small-model argument clean-up lives
 in `src/question_hints.py` and is driven by the tool schema.
 
+CRM lead and agent tools include lead activity history, dashboard lead and
+assignment details, active assignment counts by agent, agent roster, and
+per-agent performance/KPI details. Use `get_agent_performance_details` with the
+`Follow Ups Pending` KPI for pending follow-ups, or the `Follow Ups` KPI and
+`Today` period for leads due to be contacted today. The dashboard view also
+supports filtering leads by expected follow-up date.
+
 ## Dynamic tools: no editing when columns change (recommended)
 
 ```markdown

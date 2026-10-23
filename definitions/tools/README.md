@@ -8,6 +8,13 @@ the server refuses to start if a file here is not registered.
 tools/
   leads/
     get_leads.md
+    get_lead_activities.md
+    get_dashboard_leads.md
+  agents/
+    get_agents.md
+    get_agent_assignments.md
+    get_agent_performance.md
+    get_agent_performance_details.md
 ```
 
 Front matter of a tool (see `leads/get_leads.md` for a full example):
