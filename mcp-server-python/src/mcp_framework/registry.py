@@ -21,6 +21,10 @@ from .spec import SpecError, ToolSpec, load_service, load_tool
 logger = logging.getLogger("mcp_framework")
 
 SERVICE_FILE = "service.md"
+SERVICE_FILES = {
+    "crm": SERVICE_FILE,
+    "registration": "registration_service.md",
+}
 REGISTRY_FILE = "tools_registry.yaml"
 TOOLS_SUBDIR = "tools"
 SERVICE_NAME = "crm"
@@ -43,10 +47,13 @@ def read_registry(definitions_dir: Path) -> list[dict]:
     return entries
 
 
-def discover(definitions_dir: Path) -> tuple[PostgrestService, list[ToolSpec]]:
+def discover(definitions_dir: Path) -> tuple[dict[str, PostgrestService], list[ToolSpec]]:
     """Parse every enabled tool in the registry; tool files missing from it are an error."""
     definitions_dir = Path(definitions_dir)
-    service = PostgrestService(load_service(definitions_dir / SERVICE_FILE, name=SERVICE_NAME))
+    services = {
+        name: PostgrestService(load_service(definitions_dir / file, name=name))
+        for name, file in SERVICE_FILES.items()
+    }
     entries = read_registry(definitions_dir)
 
     listed = {(definitions_dir / e["file"]).resolve() for e in entries}
@@ -68,7 +75,16 @@ def discover(definitions_dir: Path) -> tuple[PostgrestService, list[ToolSpec]]:
         path = definitions_dir / entry["file"]
         if not path.exists():
             raise SpecError(f"{REGISTRY_FILE}: file not found for '{entry['name']}': {path}")
-        spec = load_tool(path, SERVICE_NAME, service.table_columns)
+        spec = load_tool(
+            path,
+            SERVICE_NAME,
+            {name: service.table_columns for name, service in services.items()},
+        )
+        if spec.service not in services:
+            raise SpecError(
+                f"{path}: unknown service '{spec.service}'; "
+                f"expected one of {', '.join(services)}"
+            )
         if spec.name != entry["name"]:
             raise SpecError(f"{path}: name '{spec.name}' does not match registry name '{entry['name']}'")
         if entry.get("module") and spec.module and entry["module"] != spec.module:
@@ -79,16 +95,16 @@ def discover(definitions_dir: Path) -> tuple[PostgrestService, list[ToolSpec]]:
         specs.append(spec)
 
     specs.sort(key=lambda s: s.priority)
-    return service, specs
+    return services, specs
 
 
 def register_tools(mcp, definitions_dir: str | Path) -> list[str]:
     """Register all enabled tools on `mcp`; returns the tool names."""
-    service, specs = discover(Path(definitions_dir))
+    services, specs = discover(Path(definitions_dir))
     for spec in specs:
         mutates = spec.kind == "rpc" and bool(spec.mutates)
         mcp.add_tool(
-            make_tool(spec, service),
+            make_tool(spec, services[spec.service]),
             name=spec.name,
             title=spec.title,
             description=spec.full_description,

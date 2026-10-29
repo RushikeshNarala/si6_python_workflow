@@ -19,11 +19,16 @@ tools/
 
 Front matter of a tool (see `leads/get_leads.md` for a full example):
 
+Tools route to the `crm` service by default. Set `service: registration` for
+student and registration tools; service connection definitions are in
+`service.md` and `registration_service.md`.
+
 ```yaml
 ---
 name: get_leads            # unique tool name (a-z, 0-9, _)
 type: business_tool
 module: leads              # must match the folder / registry
+service: registration      # optional service key; defaults to "crm"
 description: ...           # what the model reads to pick the tool
 keywords: [leads, source]  # routing hints
 operation: read            # read | write

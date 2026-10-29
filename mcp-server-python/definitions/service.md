@@ -1,5 +1,5 @@
 ---
-# Connection settings live in .env (never hard-code URLs or tokens here).
+# CRM connection settings live in .env (never hard-code credentials here).
 # Name of the env var holding the CRM API base URL.
 base_url_env: CRM_POSTGREST_BASE_URL
 # Name of the env var holding the bearer token.
@@ -9,6 +9,9 @@ timeout: 30
 The CRM service exposes admissions leads, campaigns, agents and related data.
 Tools are read-only unless their description says otherwise.
 Prefer the narrowest filters and a small `limit`; page with `offset`.
+CRM lead, campaign, agent, and activity questions use the `crm` service.
+Student and registration questions use `get_student_registration` and its
+separate registration service.
 
 For a lead profile and its history, use `get_leads` or `get_dashboard_leads`
 with `get_lead_activities` for the same lead ID. For team assignment counts,

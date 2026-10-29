@@ -7,7 +7,7 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 
-load_dotenv(Path(__file__).resolve().parent.parent / ".env")
+load_dotenv(Path(__file__).resolve().parents[2] / ".env")
 token = os.environ["POSTGREST_TOKEN"].strip().strip('"')
 segment = token.split(".")[1]
 payload = json.loads(base64.urlsafe_b64decode(segment + "=" * (-len(segment) % 4)))

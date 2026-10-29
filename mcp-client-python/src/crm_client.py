@@ -24,10 +24,11 @@ from mcp.client.stdio import stdio_client
 from question_hints import prepare_arguments, simplify_schema
 
 MODEL = "llama3.2:3b"
-BASE_DIR = Path(__file__).resolve().parent
-LOG_DIR = BASE_DIR.parent / "logs"
+ROOT_DIR = Path(__file__).resolve().parents[2]
+SERVER_SRC = ROOT_DIR / "mcp-server-python" / "src"
+LOG_DIR = ROOT_DIR / "logs"
 LOG_DIR.mkdir(exist_ok=True)
-SERVER_SCRIPT = "crm_server.py"
+SERVER_SCRIPT = str(SERVER_SRC / "crm_server.py")
 MAX_ROWS_SHOWN = 25
 
 SYSTEM_PROMPT = """You are a CRM data assistant. You can only answer by calling the provided tools.
@@ -236,7 +237,7 @@ async def main():
     params = StdioServerParameters(
         command=sys.executable,
         args=[SERVER_SCRIPT],
-        cwd=str(BASE_DIR),
+        cwd=str(SERVER_SRC),
         env={**os.environ, "MCP_TRANSPORT": "stdio"},
     )
     async with stdio_client(params) as (read, write):

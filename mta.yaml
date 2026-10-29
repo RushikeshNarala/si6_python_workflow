@@ -33,7 +33,7 @@ modules:
       disk-quota: 512M
       instances: 1
       # CF injects PORT; the server reads MCP_HTTP_PORT.
-      command: MCP_HTTP_PORT=$PORT python src/crm_server.py
+      command: MCP_HTTP_PORT=$PORT python mcp-server-python/src/crm_server.py
       # /mcp requires a bearer token, so only a process check is possible.
       health-check-type: process
       routes:

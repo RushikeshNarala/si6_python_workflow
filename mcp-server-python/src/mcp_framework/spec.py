@@ -47,11 +47,18 @@ class _Model(BaseModel):
 class ServiceSpec(_Model):
     """`definitions/service.md` front matter."""
 
-    base_url_env: str
+    base_url_env: str | None = None
+    base_url: str | None = None
     token_env: str = "POSTGREST_TOKEN"
     timeout: float = 30
     name: str = ""
     instructions: str = ""
+
+    @model_validator(mode="after")
+    def _check_base_url(self) -> "ServiceSpec":
+        if not self.base_url_env and not self.base_url:
+            raise ValueError("configure either 'base_url_env' or 'base_url'")
+        return self
 
 
 class ParamSpec(_Model):
@@ -133,13 +140,13 @@ class ToolSpec(_Model):
     # metadata for routing / documentation (not used to build queries)
     type: str = "business_tool"
     module: str | None = None
+    service: str = "crm"
     keywords: list[str] = []
     operation: Literal["read", "write"] | None = None
     risk: Literal["low", "medium", "high"] | None = None
     entities: list[str] = []
     priority: int = 100
     # filled in by the loader
-    service: str = ""
     body: str = ""
     source: str = ""
     column_types: dict[str, str] = {}
@@ -279,10 +286,11 @@ def load_service(path: Path, name: str | None = None) -> ServiceSpec:
 def load_tool(path: Path, service: str, column_resolver=None) -> ToolSpec:
     """`column_resolver(table) -> {column: type}` supplies live columns for `columns: auto`."""
     data, body = split_front_matter(path.read_text(encoding="utf-8"), str(path))
-    for derived in ("service", "body", "source", "column_types"):
+    for derived in ("body", "source", "column_types"):
         if derived in data:
             raise SpecError(f"{path}: '{derived}' is derived and cannot be set")
 
+    data.setdefault("service", service)
     wants_auto = data.get("columns") == "auto" or data.get("group_by") == "auto"
     if (wants_auto or data.get("dynamic_filters")) and data.get("kind") == "query" and data.get("table"):
         if column_resolver is None:
@@ -290,9 +298,19 @@ def load_tool(path: Path, service: str, column_resolver=None) -> ToolSpec:
                 raise SpecError(f"{path}: 'auto' needs a live PostgREST connection")
         else:
             try:
-                live = column_resolver(data["table"])
+                resolver = (
+                    column_resolver.get(data["service"])
+                    if isinstance(column_resolver, dict)
+                    else column_resolver
+                )
+                if resolver is None:
+                    raise ValueError(f"unknown service '{data['service']}'")
+                live = resolver(data["table"])
             except Exception as exc:
-                raise SpecError(f"{path}: cannot read columns of '{data['table']}': {exc}") from exc
+                raise SpecError(
+                    f"{path}: cannot read columns of '{data['table']}' "
+                    f"from service '{data['service']}': {exc}"
+                ) from exc
             excluded = set(data.get("exclude_columns") or [])
             allowed = {
                 column: kind
@@ -306,6 +324,6 @@ def load_tool(path: Path, service: str, column_resolver=None) -> ToolSpec:
             if isinstance(data.get("columns"), list):
                 data["column_types"] = {c: allowed[c] for c in data["columns"] if c in allowed}
     try:
-        return ToolSpec(**data, service=service, body=body, source=str(path))
+        return ToolSpec(**data, body=body, source=str(path))
     except ValueError as exc:
         raise SpecError(f"{path}: {exc}") from exc

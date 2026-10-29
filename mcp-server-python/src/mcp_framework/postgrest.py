@@ -36,9 +36,11 @@ def map_type(openapi_type: str | None, fmt: str | None) -> str | None:
 
 class PostgrestService:
     def __init__(self, spec: ServiceSpec):
-        base_url = os.getenv(spec.base_url_env)
+        base_url = os.getenv(spec.base_url_env) if spec.base_url_env else None
+        base_url = base_url or spec.base_url
         if not base_url:
-            raise RuntimeError(f"Service '{spec.name}': set {spec.base_url_env} in .env")
+            setting = f"set {spec.base_url_env} in .env" if spec.base_url_env else "configure a base URL"
+            raise RuntimeError(f"Service '{spec.name}': {setting}")
         token = os.getenv(spec.token_env)
         if not token:
             raise RuntimeError(f"Service '{spec.name}': {spec.token_env} is missing in .env")

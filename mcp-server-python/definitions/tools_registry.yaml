@@ -15,6 +15,10 @@ tools:
     module: leads
     file: tools/leads/get_dashboard_leads.md
     enabled: true
+  - name: get_student_registration
+    module: registration
+    file: tools/registration/get_student_registration.md
+    enabled: true
   - name: get_agent_assignments
     module: agents
     file: tools/agents/get_agent_assignments.md
