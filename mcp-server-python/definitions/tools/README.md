@@ -15,13 +15,19 @@ tools/
     get_agent_assignments.md
     get_agent_performance.md
     get_agent_performance_details.md
+  reports/
+    get_crm_lead_report.md
+    get_application_report.md
+    get_student_finance_report.md
 ```
 
 Front matter of a tool (see `leads/get_leads.md` for a full example):
 
 Tools route to the `crm` service by default. Set `service: registration` for
 student and registration tools; service connection definitions are in
-`service.md` and `registration_service.md`.
+`service.md` and `registration_service.md`. Set `schema` when a view is in a
+non-default PostgREST schema; the schema is used for both column discovery and
+read requests.
 
 ```yaml
 ---
@@ -29,6 +35,7 @@ name: get_leads            # unique tool name (a-z, 0-9, _)
 type: business_tool
 module: leads              # must match the folder / registry
 service: registration      # optional service key; defaults to "crm"
+schema: public              # optional PostgREST schema (sent as Accept-Profile)
 description: ...           # what the model reads to pick the tool
 keywords: [leads, source]  # routing hints
 operation: read            # read | write

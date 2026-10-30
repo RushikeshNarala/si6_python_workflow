@@ -48,16 +48,22 @@ class PostgrestService:
         self.name = spec.name
         self.base_url = base_url.strip().strip('"').rstrip("/")
         self.timeout = spec.timeout
-        self._openapi: dict[str, Any] | None = None
+        self._openapi: dict[str | None, dict[str, Any]] = {}
         self._headers = {"Authorization": f"Bearer {token}", "Accept": "application/json"}
 
     def get(
-        self, table: str, params: list[tuple[str, str]], count: bool = False
+        self,
+        table: str,
+        params: list[tuple[str, str]],
+        count: bool = False,
+        schema: str | None = None,
     ) -> tuple[Any, int | None]:
         """Return (rows, total). `total` is only computed when `count` is True."""
         url = f"{self.base_url}/{table}"
         logger.info("GET %s params=%s", url, params)
         headers = {"Prefer": "count=exact"} if count else {}
+        if schema:
+            headers["Accept-Profile"] = schema
         response = self._send("GET", url, headers=headers, params=params)
         total = None
         if count:
@@ -70,17 +76,19 @@ class PostgrestService:
         logger.info("POST %s args=%s", url, sorted(body))
         return self._json(self._send("POST", url, json=body))
 
-    def openapi(self) -> dict[str, Any]:
-        if self._openapi is None:
+    def openapi(self, schema: str | None = None) -> dict[str, Any]:
+        if schema not in self._openapi:
             headers = {**self._headers, "Accept": "application/openapi+json"}
+            if schema:
+                headers["Accept-Profile"] = schema
             response = requests.get(self.base_url, headers=headers, timeout=self.timeout)
             response.raise_for_status()
-            self._openapi = response.json()
-        return self._openapi
+            self._openapi[schema] = response.json()
+        return self._openapi[schema]
 
-    def table_columns(self, table: str) -> dict[str, str]:
+    def table_columns(self, table: str, schema: str | None = None) -> dict[str, str]:
         """Column name -> framework type (string/integer/...) from the live OpenAPI document."""
-        definition = self.openapi().get("definitions", {}).get(table)
+        definition = self.openapi(schema).get("definitions", {}).get(table)
         if not definition:
             raise RuntimeError(f"Service '{self.name}': table '{table}' is not exposed by the API")
         columns = {}

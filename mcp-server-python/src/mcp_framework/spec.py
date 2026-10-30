@@ -10,6 +10,7 @@ import yaml
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 NAME_RE = re.compile(r"^[a-z][a-z0-9_]{1,63}$")
+SCHEMA_RE = re.compile(r"^[a-z_][a-z0-9_]*$")
 SCALAR_TYPES = ("string", "integer", "number", "boolean", "date", "datetime")
 FILTER_OPS = ("eq", "neq", "gt", "gte", "lt", "lte", "like", "ilike", "in", "is")
 RANGE_OPS = ("gt", "gte", "lt", "lte")
@@ -124,6 +125,7 @@ class ToolSpec(_Model):
 
     # kind: query
     table: str | None = None
+    schema_name: str | None = Field(default=None, alias="schema")
     columns: list[str] | None = None
     exclude_columns: list[str] = []
     default_columns: list[str] | None = None
@@ -169,6 +171,10 @@ class ToolSpec(_Model):
             raise ValueError("kind 'query' requires 'table'")
         if not self.columns:
             raise ValueError("kind 'query' requires a non-empty 'columns' list")
+        if self.schema_name and not SCHEMA_RE.fullmatch(self.schema_name):
+            raise ValueError(
+                f"schema '{self.schema_name}' must be a lowercase PostgreSQL identifier"
+            )
         if self.function or self.mutates is not None:
             raise ValueError("'function'/'mutates' are only valid for kind 'rpc'")
 
@@ -234,6 +240,7 @@ class ToolSpec(_Model):
             )
         if (
             self.table
+            or self.schema_name
             or self.columns
             or self.default_columns
             or self.fixed_filters
@@ -284,7 +291,7 @@ def load_service(path: Path, name: str | None = None) -> ServiceSpec:
 
 
 def load_tool(path: Path, service: str, column_resolver=None) -> ToolSpec:
-    """`column_resolver(table) -> {column: type}` supplies live columns for `columns: auto`."""
+    """`column_resolver(table, schema) -> {column: type}` supplies live columns for `columns: auto`."""
     data, body = split_front_matter(path.read_text(encoding="utf-8"), str(path))
     for derived in ("body", "source", "column_types"):
         if derived in data:
@@ -305,7 +312,7 @@ def load_tool(path: Path, service: str, column_resolver=None) -> ToolSpec:
                 )
                 if resolver is None:
                     raise ValueError(f"unknown service '{data['service']}'")
-                live = resolver(data["table"])
+                live = resolver(data["table"], data.get("schema"))
             except Exception as exc:
                 raise SpecError(
                     f"{path}: cannot read columns of '{data['table']}' "

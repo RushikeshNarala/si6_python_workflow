@@ -19,6 +19,18 @@ tools:
     module: registration
     file: tools/registration/get_student_registration.md
     enabled: true
+  - name: get_crm_lead_report
+    module: reports
+    file: tools/reports/get_crm_lead_report.md
+    enabled: true
+  - name: get_application_report
+    module: reports
+    file: tools/reports/get_application_report.md
+    enabled: true
+  - name: get_student_finance_report
+    module: reports
+    file: tools/reports/get_student_finance_report.md
+    enabled: true
   - name: get_agent_assignments
     module: agents
     file: tools/agents/get_agent_assignments.md

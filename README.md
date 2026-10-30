@@ -115,6 +115,16 @@ per-agent performance/KPI details. Use `get_agent_performance_details` with the
 `Today` period for leads due to be contacted today. The dashboard view also
 supports filtering leads by expected follow-up date.
 
+The report tools expose the CRM lead and application reporting views:
+`get_crm_lead_report` answers questions about lead funnel stages, sources,
+campaigns, agent assignments, activities, and follow-up SLAs.
+`get_application_report` answers questions about submitted applications,
+application stages, fees, programs, campuses, registrations, and timelines.
+`get_student_finance_report` answers questions about fee invoices, payments,
+outstanding balances, overdue fees, refunds, and ageing.
+Ask for totals with "how many", or breakdowns with phrases such as "by program",
+"by status", or "by campaign".
+
 ## Dynamic tools: no editing when columns change (recommended)
 
 ```markdown

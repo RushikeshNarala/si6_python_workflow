@@ -12,6 +12,11 @@ Prefer the narrowest filters and a small `limit`; page with `offset`.
 CRM lead, campaign, agent, and activity questions use the `crm` service.
 Student and registration questions use `get_student_registration` and its
 separate registration service.
+Use `get_crm_lead_report` for lead funnel, campaign, assignment, activity, and
+follow-up analytics from the CRM lead report view. Use `get_application_report`
+for submitted applications, application stages, fees, and registration outcomes.
+Use `get_student_finance_report` for student fee invoices, payments, outstanding
+balances, refunds, and overdue-fee analytics.
 
 For a lead profile and its history, use `get_leads` or `get_dashboard_leads`
 with `get_lead_activities` for the same lead ID. For team assignment counts,

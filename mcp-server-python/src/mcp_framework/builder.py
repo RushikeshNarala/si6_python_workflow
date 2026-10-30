@@ -288,7 +288,9 @@ def count_groups(
     total = None
     while True:
         page = [*base, ("limit", str(GROUP_PAGE_SIZE)), ("offset", str(scanned))]
-        rows, page_total = service.get(spec.table, page, count=total is None)
+        rows, page_total = service.get(
+            spec.table, page, count=total is None, schema=spec.schema_name
+        )
         total = page_total if total is None else total
         if not rows:
             break
@@ -320,6 +322,7 @@ def count_groups(
     return {
         "success": True,
         "table": spec.table,
+        "schema": spec.schema_name,
         "postgrest_query": f"/{spec.table}?{urlencode([*base, ('limit', str(GROUP_PAGE_SIZE))], safe='.*,$()')}",
         "group_by": group_by,
         "rows_counted": scanned,
@@ -422,7 +425,9 @@ def make_tool(spec: ToolSpec, service: PostgrestService) -> Callable[..., dict[s
         if args.get("group_by"):
             return count_groups(spec, service, args)
         params = build_query_params(spec, args)
-        rows, total = service.get(spec.table, params, count=bool(args.get("include_total")))
+        rows, total = service.get(
+            spec.table, params, count=bool(args.get("include_total")), schema=spec.schema_name
+        )
         rows = [_strip_sensitive(row) for row in (rows if isinstance(rows, list) else [rows])]
         limit = int(dict(params)["limit"])
         response = {
@@ -433,6 +438,8 @@ def make_tool(spec: ToolSpec, service: PostgrestService) -> Callable[..., dict[s
             "has_more": len(rows) == limit,
             "rows": rows,
         }
+        if spec.schema_name:
+            response["schema"] = spec.schema_name
         if total is not None:
             response["total"] = total
         return response
