@@ -42,4 +42,4 @@ modules:
       PYTHONUNBUFFERED: "1"
       MCP_TRANSPORT: streamable-http
       MCP_HTTP_HOST: 0.0.0.0
-      CRM_POSTGREST_BASE_URL: https://api-dev.si6tech.com/portal_dev_crm
+      CRM_POSTGREST_BASE_URL: https://api-demo.si6tech.com/db_crm
