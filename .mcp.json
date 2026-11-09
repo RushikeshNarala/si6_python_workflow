@@ -2,7 +2,7 @@
   "mcpServers": {
     "crm": {
       "command": "python",
-      "args": ["src/crm_server.py"],
+      "args": ["mcp-server-python/src/crm_server.py"],
       "cwd": "."
     }
   }

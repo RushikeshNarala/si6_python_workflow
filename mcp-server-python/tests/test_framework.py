@@ -1,13 +1,15 @@
 """Offline tests for the markdown tool framework: python -m unittest tests.test_framework"""
 
 import inspect
+import os
 import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
 
 from mcp_framework.builder import build_query_params, make_tool
-from mcp_framework.spec import SpecError, load_tool
+from mcp_framework.postgrest import PostgrestService
+from mcp_framework.spec import ServiceSpec, SpecError, load_tool
 
 QUERY_MD = """---
 name: get_things
@@ -213,7 +215,7 @@ class DynamicTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "t.md"
             path.write_text(text, encoding="utf-8")
-            return load_tool(path, "svc", lambda table: self.LIVE)
+            return load_tool(path, "svc", lambda table, schema=None: self.LIVE)
 
     def test_auto_columns_come_from_live_schema_without_sensitive(self):
         spec = self._auto_spec("exclude_columns: [flag]\n")
@@ -307,6 +309,52 @@ class ToolCallTests(unittest.TestCase):
     def test_signature_puts_required_first(self):
         tool = make_tool(load(QUERY_MD), mock.Mock())
         self.assertEqual(next(iter(inspect.signature(tool).parameters)), "org_id")
+
+    def test_query_passes_postgrest_schema(self):
+        spec = load(QUERY_MD.replace("table: things", "table: things\nschema: crm"))
+        service = mock.Mock()
+        service.get.return_value = ([{"id": 1}], None)
+
+        make_tool(spec, service)(org_id=[1])
+
+        self.assertEqual(service.get.call_args.kwargs["schema"], "crm")
+
+
+class PostgrestSchemaTests(unittest.TestCase):
+    def test_get_sends_accept_profile_for_schema(self):
+        with mock.patch.dict(os.environ, {"POSTGREST_TOKEN": "test-token"}):
+            service = PostgrestService(
+                ServiceSpec(base_url="http://example.test", token_env="POSTGREST_TOKEN")
+            )
+        response = mock.Mock()
+        response.headers = {"Content-Range": "0-0/1"}
+        response.content = b"[]"
+        response.json.return_value = []
+
+        with mock.patch.object(service, "_send", return_value=response) as send:
+            service.get("vw_sac_crm_lead_rpt", [], schema="crm")
+
+        self.assertEqual(send.call_args.kwargs["headers"], {"Accept-Profile": "crm"})
+
+    def test_openapi_uses_schema_profile(self):
+        with mock.patch.dict(os.environ, {"POSTGREST_TOKEN": "test-token"}):
+            service = PostgrestService(
+                ServiceSpec(base_url="http://example.test", token_env="POSTGREST_TOKEN")
+            )
+        response = mock.Mock()
+        response.json.return_value = {
+            "definitions": {
+                "vw_sac_application_rpt": {
+                    "properties": {"application_id": {"type": "integer", "format": "integer"}}
+                }
+            }
+        }
+
+        with mock.patch("mcp_framework.postgrest.requests.get", return_value=response) as get:
+            columns = service.table_columns("vw_sac_application_rpt", schema="public")
+
+        self.assertEqual(get.call_args.kwargs["headers"]["Accept-Profile"], "public")
+        self.assertEqual(columns, {"application_id": "integer"})
 
 
 if __name__ == "__main__":

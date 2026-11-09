@@ -1,4 +1,4 @@
-"""Offline tests for question_hints: python -m unittest tests.test_question_hints"""
+"""Offline tests for question_hints."""
 
 import unittest
 from datetime import date

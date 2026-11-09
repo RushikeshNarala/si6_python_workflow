@@ -12,8 +12,9 @@ from mcp.server import MCPServer
 from mcp_framework import load_instructions, register_tools
 from mcp_auth import BearerTokenMiddleware
 
-ROOT = Path(__file__).resolve().parent.parent
-DEFINITIONS_DIR = ROOT / "definitions"
+SERVER_DIR = Path(__file__).resolve().parent.parent
+ROOT = SERVER_DIR.parent
+DEFINITIONS_DIR = SERVER_DIR / "definitions"
 LOG_DIR = ROOT / "logs"
 
 load_dotenv(ROOT / ".env")
