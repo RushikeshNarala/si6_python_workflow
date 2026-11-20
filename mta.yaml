@@ -38,8 +38,4 @@ modules:
       health-check-type: process
       routes:
         - route: ${default-url}
-    properties:
-      PYTHONUNBUFFERED: "1"
-      MCP_TRANSPORT: streamable-http
-      MCP_HTTP_HOST: 0.0.0.0
-      CRM_POSTGREST_BASE_URL: https://api-demo.si6tech.com/db_crm
+
