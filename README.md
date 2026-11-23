@@ -5,10 +5,6 @@ MCP tools are declared as **one markdown file per tool** (no Python needed). A
 
 ```
 crm-mcp/
-  mcp-client-python/
-    src/                    Ollama chat client and question argument helpers
-    examples/               sample questions
-    tests/                  client tests
   mcp-server-python/
     definitions/            tool registry, tool definitions, entities and services
     scripts/                new_tool.py, try_tool.py, check_token.py
@@ -26,18 +22,15 @@ file that is not in the registry is also an error.
 cd crm-mcp
 copy .env.example .env          # then put a valid POSTGREST_TOKEN in .env
 python mcp-server-python\scripts\check_token.py   # shows when the token expires
-python mcp-client-python\src\crm_client.py        # chat (Ollama llama3.2:3b -> MCP tools)
 python mcp-server-python\scripts\try_tool.py get_leads "group_by=[source]" limit=5
 python -m unittest discover -s mcp-server-python\tests -t mcp-server-python
-python -m unittest discover -s mcp-client-python\tests -t mcp-client-python
 ```
 
 ## Connect an MCP host
 
 This project is the **MCP server**. VS Code, Cursor, and Gemini CLI act as the
 MCP host/client: they start the server, discover its tools, and let the model
-call those tools in chat. `mcp-client-python/src/crm_client.py` is a separate Ollama-based
-terminal chat client; editor integrations do not need it.
+call those tools in chat.
 
 Before connecting, install the requirements and create `.env` from
 `.env.example` with the CRM and registration API URLs and a valid token. CRM
@@ -96,17 +89,13 @@ an OAuth credential.
 ```powershell
 python mcp-server-python\scripts\new_tool.py leads --list
 python mcp-server-python\scripts\new_tool.py leads campaign --write
-# edit the draft (description, keywords), then restart the server/client
+# edit the draft (description, keywords), then restart the server
 ```
 
 Or by hand: create `mcp-server-python/definitions/tools/<module>/<tool>.md` and add it to `tools_registry.yaml`.
 Set `enabled: false` in the registry to switch a tool off without deleting it.
 Tool metadata (`module`, `keywords`, `operation`, `risk`, `entities`, `priority`) is described in
 `mcp-server-python/definitions/tools/README.md`.
-
-`crm_client.py` discovers tools and columns automatically, so a new tool (or a new
-database column) works in chat after a restart. Small-model argument clean-up lives
-in `mcp-client-python/src/question_hints.py` and is driven by the tool schema.
 
 CRM lead and agent tools include lead activity history, dashboard lead and
 assignment details, active assignment counts by agent, agent roster, and
