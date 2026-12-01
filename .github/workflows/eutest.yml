@@ -1,0 +1,119 @@
+name: Deploy CESAG UAT
+
+on:
+  push:
+    branches:
+      - eutest
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: CESAG-UAT
+
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: python -m pip install -r requirements.txt
+
+      - name: Run tests
+        run: python -m unittest discover -s mcp-server-python/tests -t mcp-server-python
+
+      - name: Validate application secrets
+        env:
+          ENV_EUTEST: ${{ secrets.ENV_EUTEST }}
+        run: |
+          python - <<'PY'
+          import os
+          from io import StringIO
+          from dotenv import dotenv_values
+
+          required = (
+              "CRM_POSTGREST_BASE_URL",
+              "REGISTRATION_POSTGREST_BASE_URL",
+              "POSTGREST_TOKEN",
+              "MCP_AUTH_TOKEN",
+          )
+          values = dotenv_values(stream=StringIO(os.environ.get("ENV_EUTEST", "")))
+          missing = [name for name in required if not values.get(name)]
+          if missing:
+              print("::error::ENV_EUTEST is missing non-empty entries: " + ", ".join(missing))
+              raise SystemExit(1)
+          PY
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install Cloud Foundry CLI
+        run: |
+          curl -sL "https://packages.cloudfoundry.org/stable?release=linux64-binary&version=8.8.3&source=github-rel" | tar -zx
+          sudo mv cf8 /usr/local/bin
+          cf8 --version
+
+      - name: Install MTA Build Tool
+        run: npm install --global mbt
+
+      - name: Build MTA archive
+        run: mbt build -t gen --mtar mta.tar
+
+      - name: Install MultiApps CLI plugin
+        run: cf8 install-plugin -f https://github.com/cloudfoundry-incubator/multiapps-cli-plugin/releases/latest/download/multiapps-plugin.linux64
+
+      - name: Log into SAP Cloud Foundry
+        env:
+          CF_API_ENDPOINT_TEST: ${{ secrets.CF_API_ENDPOINT_TEST }}
+          CF_ORGANIZATION_TEST: ${{ secrets.CF_ORGANIZATION_TEST }}
+          CF_SPACE_TEST: ${{ secrets.CF_SPACE_TEST }}
+          CF_USERNAME: ${{ secrets.CF_USERNAME }}
+          CF_PASSWORD: ${{ secrets.CF_PASSWORD }}
+        run: |
+          cf8 login -a "$CF_API_ENDPOINT_TEST" \
+            -o "$CF_ORGANIZATION_TEST" \
+            -s "$CF_SPACE_TEST" \
+            -u "$CF_USERNAME" \
+            -p "$CF_PASSWORD"
+
+      - name: Deploy MTA
+        env:
+          ENV_EUTEST: ${{ secrets.ENV_EUTEST }}
+        run: |
+          trap 'rm -f .env runtime.mtaext' EXIT
+          printf '%s\n' "$ENV_EUTEST" > .env
+          python - <<'PY'
+          import yaml
+          from dotenv import dotenv_values
+
+          required = (
+              "CRM_POSTGREST_BASE_URL",
+              "REGISTRATION_POSTGREST_BASE_URL",
+              "POSTGREST_TOKEN",
+              "MCP_AUTH_TOKEN",
+          )
+          values = dotenv_values(".env")
+          properties = {name: values[name] for name in required}
+          properties.update({
+              "MCP_TRANSPORT": "streamable-http",
+              "MCP_HTTP_HOST": "0.0.0.0",
+          })
+          extension = {
+              "_schema-version": "3.2",
+              "ID": "crm-mcp.eutest",
+              "extends": "crm-mcp",
+              "modules": [{
+                  "name": "crm-mcp-server",
+                  "properties": properties,
+              }],
+          }
+          with open("runtime.mtaext", "w", encoding="utf-8") as output:
+              yaml.safe_dump(extension, output, sort_keys=False)
+          PY
+          cf8 deploy gen/mta.tar -e runtime.mtaext -f
