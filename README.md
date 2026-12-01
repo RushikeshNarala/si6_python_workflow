@@ -228,3 +228,5 @@ Params are sent as the JSON body under their own names. Results:
 New tool *kinds* (e.g. insert/update) are added in `mcp_framework/spec.py`
 (spec fields + validation) and `mcp_framework/builder.py` (runner). Logs go to
 `crm_mcp_server.log`.
+#   s i 6 _ p y t h o n _ w o r k f l o w  
+ 
