@@ -2,7 +2,7 @@
 _schema-version: '3.2'
 ID: crm-mcp
 version: 1.0.0
-description: "CRM MCP Server - Python Model Context Protocol server for SAP BTP"
+description: "Si6 MCP Server"
 
 parameters:
   enable-parallel-deployments: true
@@ -38,12 +38,4 @@ modules:
       health-check-type: process
       routes:
         - route: ${default-url}
-<<<<<<< Updated upstream
 
-=======
-    properties:
-      PYTHONUNBUFFERED: "1"
-      MCP_TRANSPORT: streamable-http
-      MCP_HTTP_HOST: 0.0.0.0
-      CRM_POSTGREST_BASE_URL: https://api-demo.si6tech.com/portal_demo_crm
->>>>>>> Stashed changes
